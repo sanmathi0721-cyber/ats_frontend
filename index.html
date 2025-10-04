@@ -4,37 +4,126 @@
   <meta charset="UTF-8">
   <title>ATS Resume Matcher</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f5f5f5; margin:0; padding:0; }
-    .container { max-width: 700px; margin: 50px auto; padding: 20px; background: white;
-                 border-radius: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
-    textarea, input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; }
-    button { padding: 10px 20px; border: none; background: #007bff; color: white;
-             border-radius: 5px; cursor: pointer; }
-    button:hover { background: #0056b3; }
-    #result { margin-top: 20px; padding: 15px; background: #f0f0f0; border-radius: 5px; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #4A00E0, #8E2DE2);
+      margin: 0; padding: 0;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      max-width: 800px;
+      width: 90%;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    }
+    h2 {
+      text-align: center;
+      color: #4A00E0;
+    }
+    textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0 20px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      resize: vertical;
+    }
+    button {
+      background: #4A00E0;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      display: block;
+      margin: auto;
+    }
+    button:hover { background: #2a0080; }
+
+    /* Result section */
+    #result { margin-top: 30px; display: none; }
+    .card {
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+    }
+    .score-card { background: #e8f0fe; }
+    .strengths-card { background: #e6ffe6; }
+    .weaknesses-card { background: #ffe6e6; }
+    .suggestions-card { background: #fff3cd; }
+
+    /* Progress Bar */
+    .progress-container {
+      background: #ddd;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-bar {
+      height: 20px;
+      text-align: center;
+      color: white;
+      font-size: 12px;
+      background: linear-gradient(90deg, #4A00E0, #8E2DE2);
+      width: 0;
+      transition: width 1s ease-in-out;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <h2>ATS Resume Matcher</h2>
+    <h2>📄 ATS Resume Matcher</h2>
+    
     <label>Job Description</label>
-    <textarea id="jobDesc" rows="6"></textarea>
+    <textarea id="jobDesc" rows="5" placeholder="Paste job description here..."></textarea>
 
-    <label>Resume (paste text here)</label>
-    <textarea id="resumeText" rows="8"></textarea>
+    <label>Resume</label>
+    <textarea id="resumeText" rows="7" placeholder="Paste resume text here..."></textarea>
 
-    <button onclick="matchResume()">Match Resume</button>
-    <div id="result"></div>
+    <button onclick="matchResume()">✨ Match Resume</button>
+
+    <!-- Results -->
+    <div id="result">
+      <!-- Score -->
+      <div class="card score-card">
+        <h3>📊 ATS Score</h3>
+        <div class="progress-container">
+          <div id="progressBar" class="progress-bar">0%</div>
+        </div>
+      </div>
+
+      <!-- Strengths -->
+      <div class="card strengths-card">
+        <h3>✅ Strengths</h3>
+        <ul id="strengths"></ul>
+      </div>
+
+      <!-- Weaknesses -->
+      <div class="card weaknesses-card">
+        <h3>⚠️ Weaknesses</h3>
+        <ul id="weaknesses"></ul>
+      </div>
+
+      <!-- Suggestions -->
+      <div class="card suggestions-card">
+        <h3>💡 Suggestions</h3>
+        <ul id="suggestions"></ul>
+      </div>
+    </div>
   </div>
 
   <script>
     async function matchResume() {
       const jobDesc = document.getElementById("jobDesc").value;
       const resume = document.getElementById("resumeText").value;
-      const resultBox = document.getElementById("result");
+      const resultSection = document.getElementById("result");
 
       if (!jobDesc || !resume) {
-        alert("Please enter both job description and resume.");
+        alert("Please enter both Job Description and Resume.");
         return;
       }
 
@@ -42,23 +131,59 @@
       formData.append("job_description", jobDesc);
       formData.append("resume", resume);
 
-      resultBox.innerHTML = "⏳ Analyzing resume...";
+      // Show loading state
+      resultSection.style.display = "block";
+      document.getElementById("strengths").innerHTML = "<li>⏳ Analyzing...</li>";
+      document.getElementById("weaknesses").innerHTML = "";
+      document.getElementById("suggestions").innerHTML = "";
+      updateProgress(0);
 
       try {
         const response = await fetch("https://ats-backend-5-eibr.onrender.com/match-resume", {
           method: "POST",
           body: formData
         });
-
         const data = await response.json();
+
         if (data.result) {
-          resultBox.innerText = data.result;
+          parseResult(data.result);
         } else {
-          resultBox.innerText = "❌ Error: " + data.error;
+          document.getElementById("strengths").innerHTML = `<li>Error: ${data.error}</li>`;
         }
       } catch (err) {
-        resultBox.innerText = "❌ Error connecting to backend.";
+        document.getElementById("strengths").innerHTML = `<li>Error connecting to backend.</li>`;
       }
+    }
+
+    function parseResult(text) {
+      // Parse score
+      const scoreMatch = text.match(/Score:\s*(\d+)/i);
+      const score = scoreMatch ? parseInt(scoreMatch[1]) : 0;
+      updateProgress(score);
+
+      // Parse strengths
+      const strengthsMatch = text.match(/Strengths:\s*([\s\S]*?)Weaknesses:/i);
+      document.getElementById("strengths").innerHTML = strengthsMatch 
+        ? strengthsMatch[1].split("\n").filter(s => s.trim()).map(s => `<li>${s}</li>`).join("")
+        : "<li>No strengths found</li>";
+
+      // Parse weaknesses
+      const weaknessesMatch = text.match(/Weaknesses:\s*([\s\S]*?)Suggestions:/i);
+      document.getElementById("weaknesses").innerHTML = weaknessesMatch 
+        ? weaknessesMatch[1].split("\n").filter(s => s.trim()).map(s => `<li>${s}</li>`).join("")
+        : "<li>No weaknesses found</li>";
+
+      // Parse suggestions
+      const suggestionsMatch = text.match(/Suggestions:\s*([\s\S]*)/i);
+      document.getElementById("suggestions").innerHTML = suggestionsMatch 
+        ? suggestionsMatch[1].split("\n").filter(s => s.trim()).map(s => `<li>${s}</li>`).join("")
+        : "<li>No suggestions found</li>";
+    }
+
+    function updateProgress(score) {
+      const progressBar = document.getElementById("progressBar");
+      progressBar.style.width = score + "%";
+      progressBar.innerText = score + "%";
     }
   </script>
 </body>
