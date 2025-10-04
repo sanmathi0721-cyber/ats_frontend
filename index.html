@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ATS Resume Matcher</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f5f5f5; margin:0; padding:0; }
+    .container { max-width: 700px; margin: 50px auto; padding: 20px; background: white;
+                 border-radius: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+    textarea, input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; }
+    button { padding: 10px 20px; border: none; background: #007bff; color: white;
+             border-radius: 5px; cursor: pointer; }
+    button:hover { background: #0056b3; }
+    #result { margin-top: 20px; padding: 15px; background: #f0f0f0; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>ATS Resume Matcher</h2>
+    <label>Job Description</label>
+    <textarea id="jobDesc" rows="6"></textarea>
+
+    <label>Resume (paste text here)</label>
+    <textarea id="resumeText" rows="8"></textarea>
+
+    <button onclick="matchResume()">Match Resume</button>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    async function matchResume() {
+      const jobDesc = document.getElementById("jobDesc").value;
+      const resume = document.getElementById("resumeText").value;
+      const resultBox = document.getElementById("result");
+
+      if (!jobDesc || !resume) {
+        alert("Please enter both job description and resume.");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("job_description", jobDesc);
+      formData.append("resume", resume);
+
+      resultBox.innerHTML = "⏳ Analyzing resume...";
+
+      try {
+        const response = await fetch("http://localhost:8000/match-resume", {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+        if (data.result) {
+          resultBox.innerText = data.result;
+        } else {
+          resultBox.innerText = "❌ Error: " + data.error;
+        }
+      } catch (err) {
+        resultBox.innerText = "❌ Error connecting to backend.";
+      }
+    }
+  </script>
+</body>
+</html>
