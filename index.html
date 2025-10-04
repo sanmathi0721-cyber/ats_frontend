@@ -45,7 +45,7 @@
       resultBox.innerHTML = "⏳ Analyzing resume...";
 
       try {
-        const response = await fetch("http://localhost:8000/match-resume", {
+        const response = await fetch("https://ats-backend-5-eibr.onrender.com/match-resume", {
           method: "POST",
           body: formData
         });
